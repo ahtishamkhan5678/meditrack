@@ -11,6 +11,7 @@ import com.airtribe.meditrack.entity.Specialization;
 import com.airtribe.meditrack.exception.AppointmentNotFoundException;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.interfaces.Payable;
+import com.airtribe.meditrack.service.AnalyticsService;
 import com.airtribe.meditrack.service.AppointmentService;
 import com.airtribe.meditrack.service.BillingService;
 
@@ -18,6 +19,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Manual test runner (no JUnit, as required by the brief).
@@ -58,6 +61,10 @@ public class TestRunner {
         testAppointmentServiceCreateAndView();
         testAppointmentServiceRules();
         testAppointmentServiceStatusFlow();
+
+        section("Analytics (Streams & Lambdas)");
+        testAnalyticsDoctors();
+        testAnalyticsAppointments();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -319,6 +326,59 @@ public class TestRunner {
         } catch (AppointmentNotFoundException e) {
             check("Status flow ran without AppointmentNotFoundException", false);
         }
+    }
+
+    // ---------- Analytics ----------
+
+    static List<Doctor> sampleDoctors() {
+        return List.of(
+                new Doctor("D1", "Asha Rao", 45, "1", Specialization.CARDIOLOGIST, 1000),
+                new Doctor("D2", "Vikram Shah", 50, "2", Specialization.CARDIOLOGIST, 1500),
+                new Doctor("D3", "Neha Iyer", 38, "3", Specialization.DERMATOLOGIST, 800),
+                new Doctor("D4", "Anil Mehta", 41, "4", Specialization.PEDIATRICIAN, 700));
+    }
+
+    static void testAnalyticsDoctors() {
+        AnalyticsService analytics = new AnalyticsService();
+        List<Doctor> doctors = sampleDoctors();
+
+        List<Doctor> cardio = analytics.filterDoctorsBySpecialization(doctors, Specialization.CARDIOLOGIST);
+        check("Filter finds 2 cardiologists", cardio.size() == 2);
+        check("Filtered doctors are sorted by name", "Asha Rao".equals(cardio.get(0).getName()));
+        check("Filter with no match returns empty",
+                analytics.filterDoctorsBySpecialization(doctors, Specialization.ENT).isEmpty());
+
+        check("Average fee = (1000+1500+800+700)/4 = 1000", approx(analytics.averageConsultationFee(doctors), 1000.0));
+        check("Average fee of no doctors = 0", approx(analytics.averageConsultationFee(List.of()), 0.0));
+
+        Map<Specialization, Double> bySpec = analytics.averageFeeBySpecialization(doctors);
+        check("Average cardiologist fee = 1250", approx(bySpec.get(Specialization.CARDIOLOGIST), 1250.0));
+        check("Specializations without doctors are absent", !bySpec.containsKey(Specialization.ENT));
+    }
+
+    static void testAnalyticsAppointments() {
+        AnalyticsService analytics = new AnalyticsService();
+        List<Doctor> doctors = sampleDoctors();
+        AppointmentService service = new AppointmentService();
+        LocalDateTime base = LocalDateTime.now().plusDays(1).withNano(0);
+        service.createAppointment(doctors.get(0), samplePatient(), base, "a");
+        service.createAppointment(doctors.get(0), samplePatient(), base.plusHours(1), "b");
+        service.createAppointment(doctors.get(2), samplePatient(), base, "c");
+        Appointment cancelled = service.createAppointment(doctors.get(2), samplePatient(), base.plusHours(2), "d");
+        try {
+            service.cancelAppointment(cancelled.getId());
+        } catch (AppointmentNotFoundException e) {
+            check("Cancel during analytics setup", false);
+        }
+
+        Map<String, Long> perDoctor = analytics.appointmentsPerDoctor(service.getAllAppointments());
+        check("Dr. Asha Rao has 2 appointments", perDoctor.get("Dr. Asha Rao (D1)") == 2L);
+        check("Cancelled appointments are not counted", perDoctor.get("Dr. Neha Iyer (D3)") == 1L);
+        check("Doctors without appointments are absent", perDoctor.size() == 2);
+
+        Map<AppointmentStatus, Long> byStatus = analytics.appointmentsByStatus(service.getAllAppointments());
+        check("3 PENDING appointments", byStatus.get(AppointmentStatus.PENDING) == 3L);
+        check("1 CANCELLED appointment", byStatus.get(AppointmentStatus.CANCELLED) == 1L);
     }
 
     static void completeQuietly(AppointmentService s, String id) {
