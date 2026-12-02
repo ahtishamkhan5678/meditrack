@@ -15,4 +15,7 @@ public interface Payable {
     default double calculateTotal() {
         return calculateBaseAmount() + calculateTax();
     }
+
+    /** Printable bill; each Payable type decides its own layout (overriding). */
+    String generateBill();
 }

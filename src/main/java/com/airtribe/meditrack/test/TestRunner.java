@@ -2,10 +2,13 @@ package com.airtribe.meditrack.test;
 
 import com.airtribe.meditrack.entity.Appointment;
 import com.airtribe.meditrack.entity.AppointmentStatus;
+import com.airtribe.meditrack.entity.Bill;
 import com.airtribe.meditrack.entity.Doctor;
+import com.airtribe.meditrack.entity.EmergencyBill;
 import com.airtribe.meditrack.entity.Patient;
 import com.airtribe.meditrack.entity.Specialization;
 import com.airtribe.meditrack.exception.InvalidDataException;
+import com.airtribe.meditrack.interfaces.Payable;
 
 import java.time.LocalDateTime;
 
@@ -29,6 +32,11 @@ public class TestRunner {
         testAppointmentDefaults();
         testAppointmentValidation();
         testAppointmentDeepVsShallowCopy();
+
+        section("Bill");
+        testBillTax();
+        testEmergencyBillOverriding();
+        testBillFeeIsCaptured();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -110,6 +118,41 @@ public class TestRunner {
         check("Changing deep copy's status leaves original intact",
                 original.getStatus() == AppointmentStatus.PENDING);
         check("Deep copy keeps the same ID (equals)", deep.equals(original));
+    }
+
+    // ---------- Bill ----------
+
+    static void testBillTax() {
+        Bill bill = new Bill("B1", sampleAppointment()); // fee 1000, tax 18%
+        check("Bill base amount = doctor's fee", approx(bill.calculateBaseAmount(), 1000.0));
+        check("Bill tax = 18% of base", approx(bill.calculateTax(), 180.0));
+        check("Bill total = base + tax", approx(bill.calculateTotal(), 1180.0));
+        check("New bill is unpaid", !bill.isPaid());
+        bill.markPaid();
+        check("markPaid() marks the bill paid", bill.isPaid());
+        check("Bill without appointment is rejected", throwsInvalidData(() -> new Bill("B2", null)));
+    }
+
+    static void testEmergencyBillOverriding() {
+        // Declared type is Payable/Bill; the runtime type decides which method runs.
+        Payable standard = new Bill("B3", sampleAppointment());
+        Payable emergency = new EmergencyBill("B4", sampleAppointment());
+        check("Emergency base = fee + 25% surcharge", approx(emergency.calculateBaseAmount(), 1250.0));
+        check("Emergency total = 1250 + 18% tax", approx(emergency.calculateTotal(), 1475.0));
+        check("Standard bill text has no surcharge line", !standard.generateBill().contains("Emergency   :"));
+        check("Emergency bill text has surcharge line (dynamic dispatch)",
+                emergency.generateBill().contains("Emergency   :"));
+    }
+
+    static void testBillFeeIsCaptured() {
+        Appointment a = sampleAppointment();
+        Bill bill = new Bill("B5", a);
+        a.getDoctor().setConsultationFee(2000);
+        check("Later fee change does not alter an existing bill", approx(bill.calculateBaseAmount(), 1000.0));
+    }
+
+    static boolean approx(double actual, double expected) {
+        return Math.abs(actual - expected) < 0.001;
     }
 
     static boolean throwsInvalidData(Runnable action) {

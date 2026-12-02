@@ -13,6 +13,9 @@ public final class Constants {
     /** Tax applied to every bill (18% GST). Used by Payable / BillingService. */
     public static final double TAX_RATE = 0.18;
 
+    /** Extra charge on emergency consultations (25% of the doctor's fee). */
+    public static final double EMERGENCY_SURCHARGE_RATE = 0.25;
+
     /** Directory and files used by CSV persistence (Bonus A). */
     public static final String DATA_DIR = "data";
     public static final String PATIENTS_FILE = DATA_DIR + "/patients.csv";
