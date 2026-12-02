@@ -3,6 +3,7 @@ package com.airtribe.meditrack.test;
 import com.airtribe.meditrack.entity.Appointment;
 import com.airtribe.meditrack.entity.AppointmentStatus;
 import com.airtribe.meditrack.entity.Bill;
+import com.airtribe.meditrack.entity.BillSummary;
 import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.entity.EmergencyBill;
 import com.airtribe.meditrack.entity.Patient;
@@ -10,6 +11,9 @@ import com.airtribe.meditrack.entity.Specialization;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.interfaces.Payable;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
 
 /**
@@ -37,6 +41,10 @@ public class TestRunner {
         testBillTax();
         testEmergencyBillOverriding();
         testBillFeeIsCaptured();
+
+        section("BillSummary (immutable)");
+        testBillSummarySnapshot();
+        testBillSummaryIsImmutable();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -149,6 +157,45 @@ public class TestRunner {
         Bill bill = new Bill("B5", a);
         a.getDoctor().setConsultationFee(2000);
         check("Later fee change does not alter an existing bill", approx(bill.calculateBaseAmount(), 1000.0));
+    }
+
+    // ---------- BillSummary ----------
+
+    static void testBillSummarySnapshot() {
+        Bill bill = new Bill("B6", sampleAppointment());
+        BillSummary summary = BillSummary.from(bill);
+        check("Summary copies bill ID", "B6".equals(summary.getBillId()));
+        check("Summary copies patient name", "Ravi Kumar".equals(summary.getPatientName()));
+        check("Summary total matches bill total", approx(summary.getTotal(), 1180.0));
+        check("Summary tax matches bill tax", approx(summary.getTax(), 180.0));
+
+        bill.markPaid();
+        check("Summary does not change when the bill changes later", !summary.isPaid());
+        check("A new summary reflects the new state", BillSummary.from(bill).isPaid());
+        check("Two summaries of the same state are equal",
+                BillSummary.from(bill).equals(BillSummary.from(bill)));
+    }
+
+    static void testBillSummaryIsImmutable() {
+        Class<BillSummary> c = BillSummary.class;
+        check("BillSummary class is final", Modifier.isFinal(c.getModifiers()));
+
+        boolean allFieldsPrivateFinal = true;
+        for (Field f : c.getDeclaredFields()) {
+            int m = f.getModifiers();
+            if (!Modifier.isPrivate(m) || !Modifier.isFinal(m)) {
+                allFieldsPrivateFinal = false;
+            }
+        }
+        check("All BillSummary fields are private final", allFieldsPrivateFinal);
+
+        boolean hasSetter = false;
+        for (Method method : c.getDeclaredMethods()) {
+            if (method.getName().startsWith("set")) {
+                hasSetter = true;
+            }
+        }
+        check("BillSummary has no setters", !hasSetter);
     }
 
     static boolean approx(double actual, double expected) {
