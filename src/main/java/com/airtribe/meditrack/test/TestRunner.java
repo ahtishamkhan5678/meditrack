@@ -10,6 +10,7 @@ import com.airtribe.meditrack.entity.Patient;
 import com.airtribe.meditrack.entity.Specialization;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.interfaces.Payable;
+import com.airtribe.meditrack.service.BillingService;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -45,6 +46,11 @@ public class TestRunner {
         section("BillSummary (immutable)");
         testBillSummarySnapshot();
         testBillSummaryIsImmutable();
+
+        section("BillingService");
+        testBillingServiceGenerate();
+        testBillingServiceRules();
+        testBillingServicePayment();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -196,6 +202,49 @@ public class TestRunner {
             }
         }
         check("BillSummary has no setters", !hasSetter);
+    }
+
+    // ---------- BillingService ----------
+
+    static void testBillingServiceGenerate() {
+        BillingService billing = new BillingService();
+        Appointment a = sampleAppointment();
+        Bill bill = billing.generateBill(a);
+        check("generateBill() returns a stored bill", billing.getBill(bill.getId()).isPresent());
+        check("Bill is found by appointment ID", billing.getBillForAppointment("A1").isPresent());
+        check("Generated bill applies tax", approx(bill.calculateTotal(), 1180.0));
+        check("Bill IDs use the B prefix", bill.getId().startsWith("B"));
+
+        Bill emergency = billing.generateBill(new Appointment("A9", sampleDoctor(), samplePatient(),
+                LocalDateTime.now().plusDays(2), "Accident"), true);
+        check("Overloaded generateBill(..., true) creates an EmergencyBill", emergency instanceof EmergencyBill);
+        check("Service lists both bills", billing.getAllBills().size() == 2);
+        check("Service lists both summaries", billing.getAllBillSummaries().size() == 2);
+    }
+
+    static void testBillingServiceRules() {
+        BillingService billing = new BillingService();
+        Appointment a = sampleAppointment();
+        billing.generateBill(a);
+        check("Same appointment cannot be billed twice", throwsInvalidData(() -> billing.generateBill(a)));
+
+        Appointment cancelled = new Appointment("A5", sampleDoctor(), samplePatient(),
+                LocalDateTime.now().plusDays(1), "x");
+        cancelled.setStatus(AppointmentStatus.CANCELLED);
+        check("Cancelled appointment cannot be billed", throwsInvalidData(() -> billing.generateBill(cancelled)));
+        check("Null appointment cannot be billed", throwsInvalidData(() -> billing.generateBill(null)));
+        check("Unknown bill ID returns empty", billing.getBill("B999").isEmpty());
+    }
+
+    static void testBillingServicePayment() {
+        BillingService billing = new BillingService();
+        Bill bill = billing.generateBill(sampleAppointment());
+        BillSummary before = billing.getBillSummary(bill.getId()).orElseThrow();
+        billing.markPaid(bill.getId());
+        check("markPaid() marks the stored bill paid", billing.getBill(bill.getId()).orElseThrow().isPaid());
+        check("Earlier summary stays UNPAID (immutable snapshot)", !before.isPaid());
+        check("Paying twice is rejected", throwsInvalidData(() -> billing.markPaid(bill.getId())));
+        check("Paying an unknown bill is rejected", throwsInvalidData(() -> billing.markPaid("B999")));
     }
 
     static boolean approx(double actual, double expected) {
