@@ -8,8 +8,10 @@ import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.entity.EmergencyBill;
 import com.airtribe.meditrack.entity.Patient;
 import com.airtribe.meditrack.entity.Specialization;
+import com.airtribe.meditrack.exception.AppointmentNotFoundException;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.interfaces.Payable;
+import com.airtribe.meditrack.service.AppointmentService;
 import com.airtribe.meditrack.service.BillingService;
 
 import java.lang.reflect.Field;
@@ -51,6 +53,11 @@ public class TestRunner {
         testBillingServiceGenerate();
         testBillingServiceRules();
         testBillingServicePayment();
+
+        section("AppointmentService");
+        testAppointmentServiceCreateAndView();
+        testAppointmentServiceRules();
+        testAppointmentServiceStatusFlow();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -245,6 +252,89 @@ public class TestRunner {
         check("Earlier summary stays UNPAID (immutable snapshot)", !before.isPaid());
         check("Paying twice is rejected", throwsInvalidData(() -> billing.markPaid(bill.getId())));
         check("Paying an unknown bill is rejected", throwsInvalidData(() -> billing.markPaid("B999")));
+    }
+
+    // ---------- AppointmentService ----------
+
+    static void testAppointmentServiceCreateAndView() {
+        AppointmentService service = new AppointmentService();
+        Doctor d = sampleDoctor();
+        Patient p = samplePatient();
+        Appointment a = service.createAppointment(d, p, LocalDateTime.now().plusDays(1), "Checkup");
+        check("Created appointment gets an A-prefixed ID", a.getId().startsWith("A"));
+        check("Created appointment is PENDING", a.getStatus() == AppointmentStatus.PENDING);
+        try {
+            check("getAppointment() finds it by ID", service.getAppointment(a.getId()) == a);
+        } catch (AppointmentNotFoundException e) {
+            check("getAppointment() finds it by ID", false);
+        }
+        check("Listed for its doctor", service.getAppointmentsForDoctor("D1").size() == 1);
+        check("Listed for its patient", service.getAppointmentsForPatient("P1").size() == 1);
+        check("Not listed for another doctor", service.getAppointmentsForDoctor("D2").isEmpty());
+
+        boolean notFound = false;
+        try {
+            service.getAppointment("A999");
+        } catch (AppointmentNotFoundException e) {
+            notFound = true;
+        }
+        check("Unknown ID throws AppointmentNotFoundException", notFound);
+    }
+
+    static void testAppointmentServiceRules() {
+        AppointmentService service = new AppointmentService();
+        Doctor d = sampleDoctor();
+        LocalDateTime slot = LocalDateTime.now().plusDays(1).withNano(0);
+        service.createAppointment(d, samplePatient(), slot, "First");
+        check("Doctor cannot be double-booked at the same time", throwsInvalidData(() ->
+                service.createAppointment(d, new Patient("P2", "Meena", 40, "900"), slot, "Second")));
+        check("Past time is rejected", throwsInvalidData(() ->
+                service.createAppointment(d, samplePatient(), LocalDateTime.now().minusHours(1), "Late")));
+        check("Missing patient is rejected", throwsInvalidData(() ->
+                service.createAppointment(d, null, LocalDateTime.now().plusDays(3), "x")));
+    }
+
+    static void testAppointmentServiceStatusFlow() {
+        AppointmentService service = new AppointmentService();
+        Doctor d = sampleDoctor();
+        LocalDateTime slot = LocalDateTime.now().plusDays(1).withNano(0);
+        try {
+            Appointment a = service.createAppointment(d, samplePatient(), slot, "Flow");
+            check("Completing a PENDING appointment is rejected",
+                    throwsInvalidData(() -> completeQuietly(service, a.getId())));
+            service.confirmAppointment(a.getId());
+            check("confirm: PENDING -> CONFIRMED", a.getStatus() == AppointmentStatus.CONFIRMED);
+            service.cancelAppointment(a.getId());
+            check("cancel: CONFIRMED -> CANCELLED", a.getStatus() == AppointmentStatus.CANCELLED);
+            check("Cancelling twice is rejected",
+                    throwsInvalidData(() -> cancelQuietly(service, a.getId())));
+
+            Appointment rebooked = service.createAppointment(d, samplePatient(), slot, "Rebook");
+            check("Cancelled slot can be booked again", rebooked.getStatus() == AppointmentStatus.PENDING);
+            service.confirmAppointment(rebooked.getId());
+            service.completeAppointment(rebooked.getId());
+            check("complete: CONFIRMED -> COMPLETED", rebooked.getStatus() == AppointmentStatus.COMPLETED);
+            check("Completed appointment cannot be cancelled",
+                    throwsInvalidData(() -> cancelQuietly(service, rebooked.getId())));
+        } catch (AppointmentNotFoundException e) {
+            check("Status flow ran without AppointmentNotFoundException", false);
+        }
+    }
+
+    static void completeQuietly(AppointmentService s, String id) {
+        try {
+            s.completeAppointment(id);
+        } catch (AppointmentNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static void cancelQuietly(AppointmentService s, String id) {
+        try {
+            s.cancelAppointment(id);
+        } catch (AppointmentNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static boolean approx(double actual, double expected) {
