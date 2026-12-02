@@ -1,8 +1,13 @@
 package com.airtribe.meditrack.test;
 
+import com.airtribe.meditrack.entity.Appointment;
+import com.airtribe.meditrack.entity.AppointmentStatus;
 import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.entity.Patient;
 import com.airtribe.meditrack.entity.Specialization;
+import com.airtribe.meditrack.exception.InvalidDataException;
+
+import java.time.LocalDateTime;
 
 /**
  * Manual test runner (no JUnit, as required by the brief).
@@ -19,6 +24,11 @@ public class TestRunner {
         section("Doctor / Patient contract");
         testDoctorInheritance();
         testPatientDeepCopy();
+
+        section("Appointment");
+        testAppointmentDefaults();
+        testAppointmentValidation();
+        testAppointmentDeepVsShallowCopy();
 
         System.out.printf("%nPassed: %d, Failed: %d%n", passed, failed);
         if (failed > 0) {
@@ -54,6 +64,61 @@ public class TestRunner {
         check("Patient clone is a different object", copy != original);
         check("Patient clone has its own history list", original.getMedicalHistory().size() == 1);
         check("Changing clone's name leaves original intact", "Ravi Kumar".equals(original.getName()));
+    }
+
+    // ---------- Appointment ----------
+
+    static Appointment sampleAppointment() {
+        return new Appointment("A1", sampleDoctor(), samplePatient(),
+                LocalDateTime.now().plusDays(1), "Chest pain");
+    }
+
+    static void testAppointmentDefaults() {
+        Appointment a = sampleAppointment();
+        check("New appointment starts as PENDING", a.getStatus() == AppointmentStatus.PENDING);
+        check("PENDING appointment is active", a.isActive());
+        a.setStatus(AppointmentStatus.CANCELLED);
+        check("CANCELLED appointment is not active", !a.isActive());
+    }
+
+    static void testAppointmentValidation() {
+        check("Appointment without doctor is rejected", throwsInvalidData(() ->
+                new Appointment("A2", null, samplePatient(), LocalDateTime.now(), "x")));
+        check("Appointment without time is rejected", throwsInvalidData(() ->
+                new Appointment("A3", sampleDoctor(), samplePatient(), null, "x")));
+        check("Blank appointment ID is rejected", throwsInvalidData(() ->
+                new Appointment(" ", sampleDoctor(), samplePatient(), LocalDateTime.now(), "x")));
+    }
+
+    static void testAppointmentDeepVsShallowCopy() {
+        Appointment original = sampleAppointment();
+
+        Appointment shallow = original.shallowCopy();
+        check("Shallow copy shares the same Patient object", shallow.getPatient() == original.getPatient());
+
+        Appointment deep = original.clone();
+        check("Deep copy has its own Patient object", deep.getPatient() != original.getPatient());
+        check("Deep copy has its own Doctor object", deep.getDoctor() != original.getDoctor());
+
+        deep.getPatient().addMedicalHistory("Hypertension");
+        deep.getDoctor().setConsultationFee(5000);
+        deep.setStatus(AppointmentStatus.CONFIRMED);
+        check("Changing deep copy's patient leaves original intact",
+                original.getPatient().getMedicalHistory().size() == 1);
+        check("Changing deep copy's doctor leaves original intact",
+                original.getDoctor().getConsultationFee() == 1000.0);
+        check("Changing deep copy's status leaves original intact",
+                original.getStatus() == AppointmentStatus.PENDING);
+        check("Deep copy keeps the same ID (equals)", deep.equals(original));
+    }
+
+    static boolean throwsInvalidData(Runnable action) {
+        try {
+            action.run();
+            return false;
+        } catch (InvalidDataException e) {
+            return true;
+        }
     }
 
     // ---------- framework ----------
