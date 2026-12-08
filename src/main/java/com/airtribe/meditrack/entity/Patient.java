@@ -1,6 +1,5 @@
 package com.airtribe.meditrack.entity;
 
-import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.interfaces.Searchable;
 import com.airtribe.meditrack.util.Validator;
 
@@ -18,12 +17,6 @@ import java.util.List;
  * Owner: Vagdevi (Module A).
  */
 public class Patient extends Person implements Cloneable, Searchable {
-
-    /** CSV column order used by {@link #toCsvRow()} and {@link #fromCsvRow(String[])}. */
-    public static final String[] CSV_HEADER = {"id", "name", "age", "phone", "medicalHistory"};
-
-    /** Separates history entries inside the single medicalHistory CSV column. */
-    private static final String HISTORY_SEPARATOR = "|";
 
     /** Mutable nested state: the reason clone() must deep-copy. */
     private List<String> medicalHistory = new ArrayList<>();
@@ -66,33 +59,5 @@ public class Patient extends Person implements Cloneable, Searchable {
     @Override
     public String getSummary() {
         return String.format("%s | %s | Age %d | %s", getId(), getName(), getAge(), getPhone());
-    }
-
-    // ---------- CSV mapping (Bonus A) ----------
-
-    public String[] toCsvRow() {
-        List<String> safeHistory = new ArrayList<>();
-        for (String entry : medicalHistory) {
-            safeHistory.add(entry.replace(HISTORY_SEPARATOR, "/"));
-        }
-        return new String[]{
-                getId(), getName(), String.valueOf(getAge()), getPhone(),
-                String.join(HISTORY_SEPARATOR, safeHistory)
-        };
-    }
-
-    /** Rebuilds a Patient from a row written by {@link #toCsvRow()}; validates every field. */
-    public static Patient fromCsvRow(String[] row) {
-        if (row == null || row.length != CSV_HEADER.length) {
-            throw new InvalidDataException("Patient row must have " + CSV_HEADER.length + " columns");
-        }
-        Patient patient = new Patient(row[0], row[1], Validator.parseInt(row[2], "Age"), row[3]);
-        // split() takes a regex, and '|' is a regex metacharacter, so it must be escaped.
-        for (String entry : row[4].split("\\" + HISTORY_SEPARATOR)) {
-            if (!entry.isBlank()) {
-                patient.addMedicalHistory(entry.trim());
-            }
-        }
-        return patient;
     }
 }
