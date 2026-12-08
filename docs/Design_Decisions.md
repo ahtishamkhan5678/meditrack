@@ -10,4 +10,4 @@ Decisions taken during Phase 0 (contract freeze). Final version to be completed 
 6. **Exceptions:** `InvalidDataException` is unchecked (bad input, caught at the UI); `AppointmentNotFoundException` is checked (callers must handle a missing appointment). Both offer cause-chaining constructors.
 7. **`DataStore<T extends MedicalEntity>`** is backed by a `LinkedHashMap` for O(1) lookup by ID and a stable listing order.
 8. **Java 17 bytecode** (`maven.compiler.release=17`) so graders on any JDK 17+ can run it.
-9. **Bonus choice:** A (File I/O & Persistence) and D (Streams & Lambdas).
+9. **Bonus choice:** B (Design Patterns) and D (Streams & Lambdas). Bonus A (File I/O) was dropped; `CSVUtil` stays as a placeholder because the brief lists it in `util`.
