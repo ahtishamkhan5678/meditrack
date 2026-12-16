@@ -2,7 +2,13 @@
 
 A console application in core Java for running a small clinic: doctors, patients, appointments and billing. Built for the Airtribe Backend – Java Track, Module 10. No external libraries.
 
-**Team:** Ahtisham Khan · Vagdevi
+**Team:** Mohammad Ahtisham · Vagdevi
+
+## Walkthrough video
+
+A step-by-step demo of every main feature (1 min 27 s, captions, no sound). Click the picture to open the video:
+
+[![Watch the MediTrack demo video](docs/screenshots/demo-video.png)](docs/MediTrack_Demo.mp4)
 
 ## Quick start
 
