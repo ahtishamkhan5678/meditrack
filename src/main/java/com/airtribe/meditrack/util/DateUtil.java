@@ -52,6 +52,16 @@ public final class DateUtil {
         }
     }
 
+    /** Parses the ISO timestamps written to bills.csv, e.g. "2026-12-15T10:30:05". */
+    public static LocalDateTime parseTimestamp(String text) {
+        String trimmed = Validator.requireNonBlank(text, "Timestamp");
+        try {
+            return LocalDateTime.parse(trimmed);
+        } catch (DateTimeParseException e) {
+            throw new InvalidDataException("Timestamp is not valid: " + trimmed, e);
+        }
+    }
+
     public static String format(LocalDateTime dateTime) {
         return dateTime == null ? "" : dateTime.format(DATE_TIME_FORMAT);
     }

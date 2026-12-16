@@ -8,6 +8,7 @@ import com.airtribe.meditrack.util.IdGenerator;
 import com.airtribe.meditrack.util.Validator;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +44,12 @@ public class DoctorService {
     /** Creates a doctor with a newly generated ID. */
     public Doctor addDoctor(String name, int age, String phone,
                             Specialization specialization, double consultationFee) {
+        // Validate before taking an ID, so rejected input does not leave a gap in the numbering.
+        Validator.validateName(name);
+        Validator.validateAge(age);
+        Validator.validatePhone(phone);
+        Validator.requireNonNull(specialization, "Specialization");
+        Validator.validateFee(consultationFee);
         Doctor doctor = new Doctor(idGenerator.nextDoctorId(), name, age, phone,
                 specialization, consultationFee);
         doctors.save(doctor);
@@ -68,6 +75,11 @@ public class DoctorService {
 
     public List<Doctor> getAllDoctors() {
         return doctors.findAll();
+    }
+
+    /** All doctors in the given order, e.g. {@link Doctor#BY_FEE}. */
+    public List<Doctor> getAllDoctors(Comparator<? super Doctor> order) {
+        return doctors.findAll(order);
     }
 
     // ---------- Update ----------

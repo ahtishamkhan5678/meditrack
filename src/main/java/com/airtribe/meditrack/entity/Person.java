@@ -4,17 +4,19 @@ import com.airtribe.meditrack.util.Validator;
 
 /**
  * Common base for Doctor and Patient (inheritance: Person -> Doctor, Patient).
- * Phase 0 shared contract. Fields are private (encapsulation); every write goes through
+ * Fields are private (encapsulation); every write goes through
  * {@link Validator}, so an invalid Person can never exist.
  */
 public abstract class Person extends MedicalEntity {
+
+    private static final long serialVersionUID = 1L;
 
     private String name;
     private int age;
     private String phone;
 
     protected Person(String id, String name, int age, String phone) {
-        super(Validator.validateId(id));
+        super(id);
         // Reuse the setters so construction and updates share the same validation.
         setName(name);
         setAge(age);

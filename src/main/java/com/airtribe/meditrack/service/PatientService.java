@@ -7,6 +7,7 @@ import com.airtribe.meditrack.util.IdGenerator;
 import com.airtribe.meditrack.util.Validator;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,10 @@ public class PatientService {
 
     /** Registers a patient with a newly generated ID. */
     public Patient addPatient(String name, int age, String phone) {
+        // Validate before taking an ID, so rejected input does not leave a gap in the numbering.
+        Validator.validateName(name);
+        Validator.validateAge(age);
+        Validator.validatePhone(phone);
         Patient patient = new Patient(idGenerator.nextPatientId(), name, age, phone);
         patients.save(patient);
         return patient;
@@ -72,6 +77,11 @@ public class PatientService {
 
     public List<Patient> getAllPatients() {
         return patients.findAll();
+    }
+
+    /** All patients in the given order, e.g. {@link Patient#BY_AGE}. */
+    public List<Patient> getAllPatients(Comparator<? super Patient> order) {
+        return patients.findAll(order);
     }
 
     // ---------- Update ----------
