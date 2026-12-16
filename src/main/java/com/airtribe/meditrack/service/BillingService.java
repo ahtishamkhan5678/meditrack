@@ -1,47 +1,59 @@
 package com.airtribe.meditrack.service;
 
-import com.airtribe.meditrack.constants.Constants;
 import com.airtribe.meditrack.entity.Appointment;
 import com.airtribe.meditrack.entity.AppointmentStatus;
 import com.airtribe.meditrack.entity.Bill;
 import com.airtribe.meditrack.entity.BillSummary;
-import com.airtribe.meditrack.entity.EmergencyBill;
+import com.airtribe.meditrack.entity.BillType;
+import com.airtribe.meditrack.entity.BillingPlan;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.DataStore;
+import com.airtribe.meditrack.util.IdGenerator;
+import com.airtribe.meditrack.util.Validator;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Generates and retrieves bills. Tax is applied by Bill via Constants.TAX_RATE.
+ * Generates and retrieves bills. BillFactory picks the bill class, BillingPlan the discount,
+ * and Payable adds the tax.
  * Rules: one bill per appointment; a cancelled appointment cannot be billed.
  */
 public class BillingService {
 
-    private final DataStore<Bill> bills = new DataStore<>();
-    // TODO(Module A): switch to IdGenerator once it is implemented.
-    private final AtomicInteger billCounter = new AtomicInteger();
+    private final DataStore<Bill> bills;
+
+    public BillingService(DataStore<Bill> bills) {
+        this.bills = Validator.requireNonNull(bills, "Bill store");
+    }
+
+    /** Convenience constructor with its own empty store (handy for tests). */
+    public BillingService() {
+        this(new DataStore<>());
+    }
 
     /** Standard consultation bill. */
     public Bill generateBill(Appointment appointment) {
-        return generateBill(appointment, false);
+        return generateBill(appointment, BillType.CONSULTATION, BillingPlan.STANDARD);
     }
 
-    /** Overload: emergency = true adds the emergency surcharge (EmergencyBill). */
-    public Bill generateBill(Appointment appointment, boolean emergency) {
-        if (appointment == null) {
-            throw new InvalidDataException("Appointment is required to generate a bill");
-        }
+    /** Overload: choose the kind of bill (Factory) and how it is charged (Strategy). */
+    public Bill generateBill(Appointment appointment, BillType type, BillingPlan plan) {
+        Validator.requireNonNull(appointment, "Appointment");
+        Validator.requireNonNull(type, "Bill type");
+        Validator.requireNonNull(plan, "Billing plan");
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
             throw new InvalidDataException("Cannot bill cancelled appointment " + appointment.getId());
         }
         if (getBillForAppointment(appointment.getId()).isPresent()) {
             throw new InvalidDataException("Appointment " + appointment.getId() + " is already billed");
         }
-        String id = Constants.BILL_ID_PREFIX + billCounter.incrementAndGet();
-        Bill bill = emergency ? new EmergencyBill(id, appointment) : new Bill(id, appointment);
+        if (!plan.isEligible(appointment.getPatient())) {
+            throw new InvalidDataException(appointment.getPatient().getName()
+                    + " is not eligible for: " + plan.getDescription());
+        }
+        Bill bill = BillFactory.createBill(type, IdGenerator.getInstance().nextBillId(), appointment, plan);
         bills.save(bill);
         return bill;
     }

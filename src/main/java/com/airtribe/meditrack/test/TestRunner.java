@@ -4,6 +4,8 @@ import com.airtribe.meditrack.entity.Appointment;
 import com.airtribe.meditrack.entity.AppointmentStatus;
 import com.airtribe.meditrack.entity.Bill;
 import com.airtribe.meditrack.entity.BillSummary;
+import com.airtribe.meditrack.entity.BillType;
+import com.airtribe.meditrack.entity.BillingPlan;
 import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.entity.EmergencyBill;
 import com.airtribe.meditrack.entity.Patient;
@@ -167,9 +169,9 @@ public class TestRunner {
         Payable emergency = new EmergencyBill("B4", sampleAppointment());
         check("Emergency base = fee + 25% surcharge", approx(emergency.calculateBaseAmount(), 1250.0));
         check("Emergency total = 1250 + 18% tax", approx(emergency.calculateTotal(), 1475.0));
-        check("Standard bill text has no surcharge line", !standard.generateBill().contains("Emergency   :"));
+        check("Standard bill text has no surcharge line", !standard.generateBill().contains("Emergency fee"));
         check("Emergency bill text has surcharge line (dynamic dispatch)",
-                emergency.generateBill().contains("Emergency   :"));
+                emergency.generateBill().contains("Emergency fee"));
     }
 
     static void testBillFeeIsCaptured() {
@@ -230,7 +232,7 @@ public class TestRunner {
         check("Bill IDs use the B prefix", bill.getId().startsWith("B"));
 
         Bill emergency = billing.generateBill(new Appointment("A9", sampleDoctor(), samplePatient(),
-                LocalDateTime.now().plusDays(2), "Accident"), true);
+                LocalDateTime.now().plusDays(2), "Accident"), BillType.EMERGENCY, BillingPlan.STANDARD);
         check("Overloaded generateBill(..., true) creates an EmergencyBill", emergency instanceof EmergencyBill);
         check("Service lists both bills", billing.getAllBills().size() == 2);
         check("Service lists both summaries", billing.getAllBillSummaries().size() == 2);

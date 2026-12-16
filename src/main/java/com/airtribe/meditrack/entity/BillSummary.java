@@ -42,7 +42,7 @@ public final class BillSummary {
     /** Builds a snapshot of the bill's current state. */
     public static BillSummary from(Bill bill) {
         Appointment a = bill.getAppointment();
-        return new BillSummary(bill.getId(), a.getId(), bill.getBillType(),
+        return new BillSummary(bill.getId(), a.getId(), bill.getType().getDisplayName(),
                 a.getPatient().getName(), a.getDoctor().getName(),
                 bill.calculateBaseAmount(), bill.calculateTax(), bill.calculateTotal(),
                 bill.isPaid(), bill.getCreatedAt());

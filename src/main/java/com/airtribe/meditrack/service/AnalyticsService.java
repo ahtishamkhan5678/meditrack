@@ -2,8 +2,10 @@ package com.airtribe.meditrack.service;
 
 import com.airtribe.meditrack.entity.Appointment;
 import com.airtribe.meditrack.entity.AppointmentStatus;
+import com.airtribe.meditrack.entity.Bill;
 import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.entity.Specialization;
+import com.airtribe.meditrack.util.MoneyUtil;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -55,6 +57,22 @@ public class AnalyticsService {
                         a -> "Dr. " + a.getDoctor().getName() + " (" + a.getDoctor().getId() + ")",
                         TreeMap::new,
                         Collectors.counting()));
+    }
+
+    /** Percentage of appointments that were cancelled, as a whole number. */
+    public int cancellationRate(Collection<Appointment> appointments) {
+        long cancelled = appointments.stream()
+                .filter(a -> a.getStatus() == AppointmentStatus.CANCELLED)
+                .count();
+        return MoneyUtil.percentage(cancelled, appointments.size());
+    }
+
+    /** Total of all paid bills, tax included. */
+    public double totalRevenue(Collection<Bill> bills) {
+        return MoneyUtil.round(bills.stream()
+                .filter(Bill::isPaid)
+                .mapToDouble(Bill::calculateTotal)
+                .sum());
     }
 
     /** How many appointments are in each status. */

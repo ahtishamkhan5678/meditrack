@@ -1,35 +1,50 @@
 package com.airtribe.meditrack.entity;
 
 import com.airtribe.meditrack.constants.Constants;
+import com.airtribe.meditrack.util.MoneyUtil;
 
-/**
- * Emergency consultation bill: adds a surcharge on top of the doctor's fee.
- * Overrides calculateBaseAmount(), getBillType() and lineItems(), so calling
- * generateBill() on a Bill reference picks this behaviour at runtime (dynamic dispatch).
- */
+import java.time.LocalDateTime;
+
+/** Emergency consultation: adds a surcharge on top of the doctor's fee. */
 public class EmergencyBill extends Bill {
+
+    private static final long serialVersionUID = 1L;
 
     public EmergencyBill(String id, Appointment appointment) {
         super(id, appointment);
     }
 
+    public EmergencyBill(String id, Appointment appointment, BillingPlan plan) {
+        super(id, appointment, plan);
+    }
+
+    public EmergencyBill(String id, Appointment appointment, BillingPlan plan,
+                         double consultationFee, LocalDateTime generatedAt) {
+        super(id, appointment, plan, consultationFee, generatedAt);
+    }
+
     public double getSurcharge() {
-        return getConsultationFee() * Constants.EMERGENCY_SURCHARGE_RATE;
+        return MoneyUtil.round(getConsultationFee() * Constants.EMERGENCY_SURCHARGE_RATE);
     }
 
     @Override
-    public String getBillType() {
-        return "Emergency";
+    public BillType getType() {
+        return BillType.EMERGENCY;
     }
 
     @Override
-    public double calculateBaseAmount() {
-        return super.calculateBaseAmount() + getSurcharge();
+    public double calculateGrossAmount() {
+        return super.calculateGrossAmount() + getSurcharge();
     }
 
     @Override
     protected String lineItems() {
-        return super.lineItems()
-                + String.format("Emergency   : %10.2f%n", getSurcharge());
+        return super.lineItems() + amountLine("Emergency fee", getSurcharge());
+    }
+
+    /** Overrides the standard bill: same body, marked as priority. */
+    @Override
+    public String generateBill() {
+        return "*** EMERGENCY - PRIORITY ***\n" + super.generateBill();
     }
 }
