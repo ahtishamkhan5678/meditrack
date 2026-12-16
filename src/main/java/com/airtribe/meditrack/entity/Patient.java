@@ -1,5 +1,8 @@
 package com.airtribe.meditrack.entity;
 
+import com.airtribe.meditrack.interfaces.Searchable;
+import com.airtribe.meditrack.util.Validator;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -7,28 +10,35 @@ import java.util.List;
 /**
  * A patient of the clinic (inheritance: Person -> Patient).
  *
- * Phase 0 minimal contract (fields, constructor, accessors, deep-copy clone) so
- * Appointment/Billing can be built in parallel. Owner: Vagdevi (Module A) — still to add:
- * Validator wiring, Searchable, CSV mapping.
+ * <p>Holds a mutable medical-history list, which is why {@link #clone()} must make a
+ * <b>deep</b> copy: a shallow copy would share the same list, so adding history to the copy
+ * would silently change the original. Implements {@link Searchable} for keyword search.
+ *
+ * Owner: Vagdevi (Module A).
  */
-public class Patient extends Person implements Cloneable {
+public class Patient extends Person implements Cloneable, Searchable {
 
     /** Mutable nested state: the reason clone() must deep-copy. */
     private List<String> medicalHistory = new ArrayList<>();
 
     public Patient(String id, String name, int age, String phone) {
-        super(id, name, age, phone);
+        super(id, name, age, phone); // constructor chaining: Patient -> Person -> MedicalEntity
     }
 
+    /** Read-only view, so callers cannot bypass {@link #addMedicalHistory(String)}. */
     public List<String> getMedicalHistory() {
         return Collections.unmodifiableList(medicalHistory);
     }
 
     public void addMedicalHistory(String entry) {
-        medicalHistory.add(entry);
+        medicalHistory.add(Validator.requireNonBlank(entry, "Medical history entry"));
     }
 
-    /** Deep copy: the clone gets its own medical-history list, not a shared reference. */
+    /**
+     * Deep copy: {@code super.clone()} copies the fields (a shallow copy), then the clone gets
+     * its own medical-history list instead of sharing this one. Strings are immutable, so
+     * copying the list's references is enough.
+     */
     @Override
     public Patient clone() {
         try {
@@ -38,6 +48,12 @@ public class Patient extends Person implements Cloneable {
         } catch (CloneNotSupportedException e) {
             throw new AssertionError("Patient implements Cloneable", e);
         }
+    }
+
+    /** Matches on ID and name. */
+    @Override
+    public String getSearchableText() {
+        return getId() + " " + getName();
     }
 
     @Override

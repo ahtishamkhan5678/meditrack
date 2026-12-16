@@ -294,7 +294,7 @@ public class TestRunner {
         LocalDateTime slot = LocalDateTime.now().plusDays(1).withNano(0);
         service.createAppointment(d, samplePatient(), slot, "First");
         check("Doctor cannot be double-booked at the same time", throwsInvalidData(() ->
-                service.createAppointment(d, new Patient("P2", "Meena", 40, "900"), slot, "Second")));
+                service.createAppointment(d, new Patient("P2", "Meena", 40, "9000000002"), slot, "Second")));
         check("Past time is rejected", throwsInvalidData(() ->
                 service.createAppointment(d, samplePatient(), LocalDateTime.now().minusHours(1), "Late")));
         check("Missing patient is rejected", throwsInvalidData(() ->
@@ -332,10 +332,10 @@ public class TestRunner {
 
     static List<Doctor> sampleDoctors() {
         return List.of(
-                new Doctor("D1", "Asha Rao", 45, "1", Specialization.CARDIOLOGIST, 1000),
-                new Doctor("D2", "Vikram Shah", 50, "2", Specialization.CARDIOLOGIST, 1500),
-                new Doctor("D3", "Neha Iyer", 38, "3", Specialization.DERMATOLOGIST, 800),
-                new Doctor("D4", "Anil Mehta", 41, "4", Specialization.PEDIATRICIAN, 700));
+                new Doctor("D1", "Asha Rao", 45, "9000000011", Specialization.CARDIOLOGIST, 1000),
+                new Doctor("D2", "Vikram Shah", 50, "9000000012", Specialization.CARDIOLOGIST, 1500),
+                new Doctor("D3", "Neha Iyer", 38, "9000000013", Specialization.DERMATOLOGIST, 800),
+                new Doctor("D4", "Anil Mehta", 41, "9000000014", Specialization.PEDIATRICIAN, 700));
     }
 
     static void testAnalyticsDoctors() {
