@@ -6,9 +6,11 @@ A console application in core Java for running a small clinic: doctors, patients
 
 ## Walkthrough video
 
-A step-by-step demo of every main feature (1 min 27 s, captions, no sound). Click the picture to open the video:
+A step-by-step demo of every main feature (1 min 27 s, captions, no sound). It plays here by itself:
 
-[![Watch the MediTrack demo video](docs/screenshots/demo-video.png)](docs/MediTrack_Demo.mp4)
+![MediTrack step-by-step demo](docs/MediTrack_Demo.gif)
+
+[Download the full-quality video (MP4)](docs/MediTrack_Demo.mp4?raw=true)
 
 ## Quick start
 
